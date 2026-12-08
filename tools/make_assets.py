@@ -3,15 +3,19 @@ Draws the pictures of this profile README: the header banner and one card per pr
 each in a light and a dark version. Every word is turned into outlines, so the pictures
 look the same on every computer, with or without the fonts.
 
-Needs a checkout of snaketech.eu with its packages installed (for the fonts and icons):
+The fonts (SIL Open Font License) and project icons sit next to this script. Release and
+download numbers come from the GitHub API; when it cannot be reached, the last numbers in
+assets/stats.json stay. A workflow runs this once a day (.github/workflows/refresh.yml).
 
     pip install fonttools brotli uharfbuzz
-    python3 tools/make_assets.py ../snaketech.eu
+    python3 tools/make_assets.py
 """
 
 import base64
 import io
-import sys
+import json
+import os
+import urllib.request
 from pathlib import Path
 
 import uharfbuzz as hb
@@ -20,9 +24,12 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
-SITE = Path(sys.argv[1] if len(sys.argv) > 1 else "../snaketech.eu").resolve()
-OUT = Path(__file__).resolve().parent.parent / "assets"
-FONTS = SITE / "node_modules"
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "assets"
+FONTS = HERE / "fonts"
+ICONS = HERE / "icons"
+BRANDS = json.loads((ICONS / "brands.json").read_text())
+OWNER = "snaketech-tu"
 
 AZURE = "#2fa8ff"
 
@@ -108,10 +115,10 @@ class Face:
         return lines + [line]
 
 
-WORDMARK = Face(SITE / "src/styles/fonts/wordmark.woff2")
-DISPLAY = Face(FONTS / "@fontsource-variable/saira/files/saira-latin-wght-normal.woff2", {"wght": 700})
-TEXT = Face(FONTS / "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", {"wght": 450})
-LABEL = Face(FONTS / "@fontsource/saira-condensed/files/saira-condensed-latin-600-normal.woff2")
+WORDMARK = Face(FONTS / "wordmark.woff2")
+DISPLAY = Face(FONTS / "saira-latin-wght-normal.woff2", {"wght": 700})
+TEXT = Face(FONTS / "inter-latin-wght-normal.woff2", {"wght": 450})
+LABEL = Face(FONTS / "saira-condensed-latin-600-normal.woff2")
 
 LABEL_SPACING = 0.22  # letter spacing of small labels, in em, like on the site
 
@@ -123,7 +130,7 @@ def label(text: str, x: float, y: float, size: float, fill: str, anchor: str = "
 
 # --- logo, from the site's favicon -----------------------------------------------------
 
-S_PATH = (SITE / "public/favicon.svg").read_text().split('d="')[1].split('"')[0]
+S_PATH = (ICONS / "logo.svg").read_text().split('d="')[1].split('"')[0]
 
 
 def logo(x: float, y: float, size: float, t: dict) -> str:
@@ -307,13 +314,13 @@ def banner(t: dict) -> str:
 # --- project cards -----------------------------------------------------------------------
 
 PROJECTS = [
-    ("chronos", "Chronos", "Commission management for artists and freelancers", ["Web app"], "Private", "chronos/icon.svg"),
-    ("hdrshot", "hdrshot", "HDR screenshots that look right everywhere", ["Rust"], "Open source", "hdrshot/icon.svg"),
-    ("kubri", "Kubri", "A fast, pretty and simple Kubernetes GUI for desktop and browser", ["Rust", "Tauri", "Svelte"], "Open source", "kubri/icon.webp"),
-    ("immersive-chat", "Immersive Chat", "Your stream chat right on top of your game, only for you", ["Rust", "Tauri"], "Open source", "immersive-chat/icon.svg"),
-    ("stackline", "Stackline", "Dashboard for Docker Swarm and Compose, read-only until you say so", ["Rust", "Tauri", "Svelte"], "Open source", "stackline/icon.svg"),
-    ("faktur4j", "faktur4j", "E-invoices for Java: ZUGFeRD, Factur-X and XRechnung", ["Java"], "Open source", "faktur4j/icon.svg"),
-    ("vrr-deflicker", "VRR De-Flickerer", "Stops the VRR flicker of G-SYNC and FreeSync monitors", ["C++", "NVAPI", "ADLX"], "Open source", "vrr-deflicker/icon.webp"),
+    ("chronos", "Chronos", "Commission management for artists and freelancers", ["Web app"], "Private", "chronos"),
+    ("hdrshot", "hdrshot", "HDR screenshots that look right everywhere", ["Rust"], "Open source", "hdrshot"),
+    ("kubri", "Kubri", "A fast, pretty and simple Kubernetes GUI for desktop and browser", ["Rust", "Tauri", "Svelte"], "Open source", "kubri"),
+    ("immersive-chat", "Immersive Chat", "Your stream chat right on top of your game, only for you", ["Rust", "Tauri"], "Open source", "immersive-chat"),
+    ("stackline", "Stackline", "Dashboard for Docker Swarm and Compose, read-only until you say so", ["Rust", "Tauri", "Svelte"], "Open source", "stackline"),
+    ("faktur4j", "faktur4j", "E-invoices for Java: ZUGFeRD, Factur-X and XRechnung", ["Java"], "Open source", "faktur4j"),
+    ("vrr-deflicker", "VRR De-Flickerer", "Stops the VRR flicker of G-SYNC and FreeSync monitors", ["C++", "NVAPI", "ADLX"], "Open source", "vrr-deflicker"),
     ("custom-software", "Custom Software", "My day job: custom software solutions at scale", ["Spring", "Kubernetes", "Docker"], "Day job", None),
 ]
 
@@ -326,14 +333,18 @@ def icon(path: str | None, name: str, x: float, y: float, size: float, t: dict) 
             f'<path d="{letter}" fill="{t["plate_fg"]}"/>'
             f'<path d="M{x + size - 22} {y + size - 12}l6 -6l6 6l-6 6Z" fill="{AZURE}"/>'
         )
-    file = SITE / "public/projects" / path
-    mime = "image/svg+xml" if path.endswith(".svg") else "image/webp"
+    file = next(ICONS.glob(f"{path}.*"))
+    mime = "image/svg+xml" if file.suffix == ".svg" else "image/webp"
     data = base64.b64encode(file.read_bytes()).decode()
     return f'<image x="{x}" y="{y}" width="{size}" height="{size}" href="data:{mime};base64,{data}"/>'
 
 
-def card(project, t: dict) -> str:
+def card(project, t: dict, stats: dict) -> str:
     pid, name, tagline, stack, status, icon_path = project
+    locked = status != "Open source"
+    if not locked and pid in stats:
+        release, downloads = stats[pid]["release"], stats[pid]["downloads"]
+        status = f"{release}  ·  {downloads:,} downloads"
     W, H = 560, 200
     tx = 146
     lines = TEXT.wrap(tagline, 19, W - tx - 34)[:2]
@@ -347,7 +358,6 @@ def card(project, t: dict) -> str:
         chips.append(label(item, cx + 11, 172, 13, t["chip_fg"]))
         cx += w + 6
     status_w = LABEL.width(status.upper(), 13, LABEL_SPACING)
-    locked = status != "Open source"
     return svg(W, H, f"{name}: {tagline}", f"""
 <defs>
   <clipPath id="c"><path d="M0 0H{W - 26}L{W} 26V{H}H0Z"/></clipPath>
@@ -362,19 +372,116 @@ def card(project, t: dict) -> str:
   {text}
   {"".join(chips)}
   <circle cx="{num(W - 36 - status_w - 12)}" cy="31.5" r="3.5" fill="{t["muted"] if locked else AZURE}"/>
-  {label(status, W - 36, 36, 13, t["muted"], "end")}
+  {label(status, W - 36, 36, 13, t["muted"] if locked else t["fg"], "end")}
   <path d="M{W - 56} {H - 48}h16v16M{W - 40} {H - 48}l-16 16" fill="none" stroke="{t["fg"]}" stroke-width="2" stroke-linecap="square"/>
 </g>
 <path d="M0.5 0.5H{W - 26.2}L{W - 0.5} 26.2V{H - 0.5}H0.5Z" fill="none" stroke="{t["line"]}"/>
 """)
 
 
+def fetch(url: str):
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    if os.environ.get("GITHUB_TOKEN"):
+        request.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def load_stats() -> dict:
+    """Latest release and all-time downloads per public project, from the GitHub API."""
+    path = OUT / "stats.json"
+    stats = json.loads(path.read_text()) if path.exists() else {}
+    for pid, *_rest, status, _icon in PROJECTS:
+        if status != "Open source":
+            continue
+        try:
+            releases, page = [], 1
+            while batch := fetch(f"https://api.github.com/repos/{OWNER}/{pid}/releases?per_page=100&page={page}"):
+                releases += batch
+                page += 1
+            published = [r for r in releases if not r["draft"] and not r["prerelease"]]
+            stats[pid] = {
+                "release": published[0]["tag_name"] if published else "",
+                "downloads": sum(a["download_count"] for r in releases for a in r["assets"]),
+            }
+        except Exception as error:  # keep the last numbers
+            print(f"{pid}: {error}, keeping the last numbers")
+    path.write_text(json.dumps(stats, indent=2) + "\n")
+    return stats
+
+
+# --- link buttons and the stack strip ------------------------------------------------------
+
+
+def brand(name: str, x: float, y: float, size: float, fill: str) -> str:
+    return f'<path transform="translate({num(x)} {num(y)}) scale({num(size / 24)})" fill="{fill}" d="{BRANDS[name]}"/>'
+
+
+def glyph_mail(x, y, size, fill):
+    k = size / 24
+    return (f'<g transform="translate({num(x)} {num(y)}) scale({num(k)})" fill="none" stroke="{fill}" stroke-width="2.2">'
+            '<path d="M2 5h20v14H2z"/><path d="M2 6l10 7 10-7"/></g>')
+
+
+def glyph_web(x, y, size, fill):
+    return f'<g transform="translate({num(x)} {num(y)}) scale({num(size / 64)})"><path fill="{fill}" fill-rule="evenodd" d="{S_PATH}"/><path d="M48 37L53 42L48 47L43 42Z" fill="{AZURE}"/></g>'
+
+
+BUTTONS = [
+    ("website", "snaketech.eu", lambda x, y, s, f: glyph_web(x, y - 1, s + 2, f)),
+    ("kofi", "Support me on Ko-fi", lambda x, y, s, f: brand("kofi", x, y, s, f)),
+    ("discord", "Discord: snake.tech", lambda x, y, s, f: brand("discord", x, y, s, f)),
+    ("mail", "info@snaketech.eu", glyph_mail),
+]
+
+
+def button(text: str, draw_icon, t: dict) -> str:
+    H, pad, icon_size = 44, 16, 20
+    w = pad + icon_size + 12 + LABEL.width(text.upper(), 14, LABEL_SPACING) + pad + 6
+    W = round(w)
+    return svg(W, H, text, f"""
+<path d="M0 0H{W - 12}L{W} 12V{H}H0Z" fill="{t["plate"]}"/>
+{draw_icon(pad, (H - icon_size) / 2, icon_size, t["plate_fg"])}
+{label(text, pad + icon_size + 12, 27, 14, t["plate_fg"])}
+<path d="M{W - 12} {H}H{W}V{H - 12}Z" fill="{AZURE}"/>
+""")
+
+
+STACK = [
+    ("java", "Java"), ("spring-boot", "Spring Boot"), ("docker", "Docker"), ("kubernetes", "Kubernetes"),
+    ("rust", "Rust"), ("tauri", "Tauri"), ("svelte", "Svelte"), ("angular", "Angular"),
+    ("typescript", "TypeScript"), ("cplusplus", "C++"),
+]
+
+
+def stack_strip(t: dict) -> str:
+    W, gap, h, row_gap = 900, 8, 36, 8
+    chips, x, y = [], 0, 0
+    for icon_name, text in STACK:
+        w = 12 + 18 + 10 + LABEL.width(text.upper(), 13, LABEL_SPACING) + 14
+        if x + w > W:
+            x, y = 0, y + h + row_gap
+        chips.append(
+            f'<rect x="{num(x)}" y="{y}" width="{num(w)}" height="{h}" fill="{t["chip"]}"/>'
+            f'<rect x="{num(x)}" y="{y}" width="3" height="{h}" fill="{AZURE}"/>'
+            + brand(icon_name, x + 12, y + 9, 18, t["fg"])
+            + label(text, x + 40, y + 23, 13, t["fg"])
+        )
+        x += w + gap
+    return svg(W, y + h, "Java, Spring Boot, Docker, Kubernetes, Rust, Tauri, Svelte, Angular, TypeScript, C++", "".join(chips))
+
+
 def main() -> None:
     (OUT / "cards").mkdir(parents=True, exist_ok=True)
+    (OUT / "buttons").mkdir(parents=True, exist_ok=True)
+    stats = load_stats()
     for theme, t in THEMES.items():
         (OUT / f"banner-{theme}.svg").write_text(banner(t))
+        (OUT / f"stack-{theme}.svg").write_text(stack_strip(t))
         for project in PROJECTS:
-            (OUT / "cards" / f"{project[0]}-{theme}.svg").write_text(card(project, t))
+            (OUT / "cards" / f"{project[0]}-{theme}.svg").write_text(card(project, t, stats))
+        for name, text, draw in BUTTONS:
+            (OUT / "buttons" / f"{name}-{theme}.svg").write_text(button(text, draw, t))
     print("written to", OUT)
 
 
