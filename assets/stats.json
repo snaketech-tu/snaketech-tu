@@ -1,26 +1,26 @@
 {
   "hdrshot": {
-    "release": "v2.5.0",
-    "downloads": 1140
+    "release": "v2.8.0",
+    "downloads": 1332
   },
   "kubri": {
-    "release": "v1.13.2",
-    "downloads": 871
+    "release": "v1.13.4",
+    "downloads": 963
   },
   "immersive-chat": {
-    "release": "v0.4.2",
-    "downloads": 146
+    "release": "v0.7.0",
+    "downloads": 278
   },
   "stackline": {
     "release": "v0.8.0",
-    "downloads": 818
+    "downloads": 893
   },
   "faktur4j": {
-    "release": "v1.1.0",
-    "downloads": 9
+    "release": "v1.2.0",
+    "downloads": 13
   },
   "vrr-deflicker": {
     "release": "v1.0.0",
-    "downloads": 2
+    "downloads": 3
   }
 }
