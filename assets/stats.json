@@ -1,19 +1,19 @@
 {
   "hdrshot": {
     "release": "v2.10.0",
-    "downloads": 1399
+    "downloads": 1450
   },
   "kubri": {
     "release": "v1.14.1",
-    "downloads": 1070
+    "downloads": 1076
   },
   "immersive-chat": {
     "release": "v0.9.0",
-    "downloads": 331
+    "downloads": 334
   },
   "stackline": {
     "release": "v0.9.1",
-    "downloads": 966
+    "downloads": 967
   },
   "faktur4j": {
     "release": "v1.2.0",
