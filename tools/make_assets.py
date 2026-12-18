@@ -15,6 +15,7 @@ import base64
 import io
 import json
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -128,18 +129,14 @@ def label(text: str, x: float, y: float, size: float, fill: str, anchor: str = "
     return f'<path d="{d}" fill="{fill}"/>'
 
 
-# --- logo, from the site's favicon -----------------------------------------------------
+# --- logo, from tools/icons/logo.svg (viewBox 0 0 1000 1000) ---------------------------
 
-S_PATH = (ICONS / "logo.svg").read_text().split('d="')[1].split('"')[0]
+LOGO_INNER = re.sub(r"<!--.*?-->", "", (ICONS / "logo.svg").read_text(), flags=re.S)
+LOGO_INNER = LOGO_INNER.split(">", 1)[1].rsplit("</svg>", 1)[0].strip()
 
 
-def logo(x: float, y: float, size: float, t: dict) -> str:
-    return (
-        f'<g transform="translate({num(x)} {num(y)}) scale({num(size / 64)})">'
-        f'<path d="M4 4H48L60 16V60H16L4 48Z" fill="{t["plate_fg"]}"/>'
-        f'<path fill="{t["plate"]}" fill-rule="evenodd" d="{S_PATH}"/>'
-        f'<path d="M48 37L53 42L48 47L43 42Z" fill="{AZURE}"/></g>'
-    )
+def logo(x: float, y: float, size: float) -> str:
+    return f'<g transform="translate({num(x)} {num(y)}) scale({num(size / 1000)})">{LOGO_INNER}</g>'
 
 
 # --- the cat, from the site's sprite (src/app/shared/pixel-cat.ts) ----------------------
@@ -297,7 +294,7 @@ def banner(t: dict) -> str:
   <path d="M640 104V82H662" fill="none" stroke="{t["line"]}" stroke-width="1.4"/>
   <path d="M1196 300H1240V256" fill="none" stroke="{t["line"]}" stroke-width="1.4"/>
   {label("snaketech.eu // github", lx, 52, 12, t["muted"])}
-  {logo(lx - 6, 96, 112, t)}
+  {logo(lx, 100, 104)}
   <path d="{"".join(wm[:5] + wm[6:])}" fill="{t["fg"]}"/>
   <path d="{wm[5]}" fill="{AZURE}"/>
   {label(tagline, lx, 262, 15, t["fg"])}
@@ -423,8 +420,8 @@ def glyph_mail(x, y, size, fill):
             '<path d="M2 5h20v14H2z"/><path d="M2 6l10 7 10-7"/></g>')
 
 
-def glyph_web(x, y, size, fill):
-    return f'<g transform="translate({num(x)} {num(y)}) scale({num(size / 64)})"><path fill="{fill}" fill-rule="evenodd" d="{S_PATH}"/><path d="M48 37L53 42L48 47L43 42Z" fill="{AZURE}"/></g>'
+def glyph_web(x, y, size, _fill):
+    return logo(x, y, size)
 
 
 BUTTONS = [
