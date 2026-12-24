@@ -1,7 +1,7 @@
 {
   "hdrshot": {
     "release": "v2.10.1",
-    "downloads": 2034
+    "downloads": 2106
   },
   "kubri": {
     "release": "v1.15.1",
@@ -21,6 +21,6 @@
   },
   "vrr-deflicker": {
     "release": "v1.2.0",
-    "downloads": 10
+    "downloads": 11
   }
 }
