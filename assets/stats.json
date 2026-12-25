@@ -1,7 +1,7 @@
 {
   "hdrshot": {
     "release": "v2.10.1",
-    "downloads": 2106
+    "downloads": 2166
   },
   "kubri": {
     "release": "v1.15.1",
@@ -9,7 +9,7 @@
   },
   "immersive-chat": {
     "release": "v0.10.1",
-    "downloads": 421
+    "downloads": 422
   },
   "stackline": {
     "release": "v0.9.1",
@@ -21,6 +21,6 @@
   },
   "vrr-deflicker": {
     "release": "v1.2.0",
-    "downloads": 11
+    "downloads": 12
   }
 }
