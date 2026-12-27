@@ -1,15 +1,15 @@
 {
   "hdrshot": {
     "release": "v2.11.0",
-    "downloads": 2269
+    "downloads": 2361
   },
   "kubri": {
-    "release": "v1.15.1",
-    "downloads": 1395
+    "release": "v1.15.2",
+    "downloads": 1439
   },
   "immersive-chat": {
     "release": "v0.10.1",
-    "downloads": 424
+    "downloads": 425
   },
   "stackline": {
     "release": "v0.9.1",
